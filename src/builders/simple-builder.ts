@@ -9,8 +9,11 @@ import {
   Transaction,
 } from '../models';
 import PWCore from '..';
+import { SimpleACPBuilder } from './simple-acp-builder';
 
 export class SimpleBuilder extends Builder {
+  simpleACPBuilder: Builder;
+
   constructor(
     private address: Address,
     private amount: Amount,
@@ -18,9 +21,19 @@ export class SimpleBuilder extends Builder {
     collector?: Collector
   ) {
     super(feeRate, collector);
+    this.simpleACPBuilder = new SimpleACPBuilder(
+      this.address,
+      this.amount,
+      this.feeRate,
+      this.collector
+    );
   }
 
   async build(fee: Amount = Amount.ZERO): Promise<Transaction> {
+    if (this.amount.lt(Builder.MIN_CHANGE)) {
+      return this.simpleACPBuilder.build();
+    }
+
     const outputCell = new Cell(this.amount, this.address.toLockScript());
     const neededAmount = this.amount.add(Builder.MIN_CHANGE).add(fee);
     let inputSum = new Amount('0');
